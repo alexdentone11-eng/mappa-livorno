@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <title>Mappa di Livorno - Fontane</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body { height: 100%; margin: 0; }
+    #map { height: 100%; }
+    .legend {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: white;
+      padding: 8px 10px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      font-family: sans-serif;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="legend">
+    <strong>Legenda</strong><br />
+    💧 Fontane / Acqua potabile
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Coordinate di Livorno
+    const livorno = [43.5485, 10.3106];
+
+    // Inizializza mappa
+    const map = L.map('map').setView(livorno, 14);
+
+    // Layer stile Google Maps (OpenStreetMap)
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Icona fontana
+    const fountainIcon = L.icon({
+      iconUrl: 'https://cdn-icons-png.flaticon.com/512/2909/2909590.png',
+      iconSize: [28, 28],
+      iconAnchor: [14, 28],
+      popupAnchor: [0, -28]
+    });
+
+    // Carica fontane da OpenStreetMap tramite Overpass API
+    async function loadFountains() {
+      const query = `
+        [out:json][timeout:25];
+        (
+          node[amenity=drinking_water](around:8000, ${livorno[0]}, ${livorno[1]});
+          node[man_made=fountain](around:8000, ${livorno[0]}, ${livorno[1]});
+        );
+        out body;
+      `;
+
+      const url = 'https://overpass-api.de/api/interpreter';
+
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          body: query
+        });
+        const data = await res.json();
+
+        data.elements.forEach(el => {
+          if (el.lat && el.lon) {
+            const name = el.tags && el.tags.name ? el.tags.name : 'Fontana';
+            L.marker([el.lat, el.lon], { icon: fountainIcon })
+              .addTo(map)
+              .bindPopup(`<strong>${name}</strong><br/>Tipo: ${el.tags.amenity || el.tags.man_made || 'fontana'}`);
+          }
+        });
+      } catch (err) {
+        console.error('Errore caricando le fontane:', err);
+        alert('Errore nel caricare le fontane. Riprova più tardi.');
+      }
+    }
+
+    loadFountains();
+  </script>
+</body>
+</html>
